@@ -77,7 +77,7 @@
         <button id="btnAddBibit" onclick="openModal('modalBibit')" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm items-center gap-2 transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Bibit Masuk
         </button>
-        <button id="btnAddTanam" onclick="openModal('modalTanam')" class="hidden bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm items-center gap-2 transition">
+        <button id="btnAddTanam" onclick="openTanamModal()" class="hidden bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm items-center gap-2 transition">
           <i data-lucide="map-pin" class="w-4 h-4"></i> Lapor Tanam Baru
         </button>
         <span id="guestHint" class="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-2 rounded-lg">
@@ -279,6 +279,15 @@
         <button onclick="closeModal('modalTanam')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form onsubmit="submitTanam(event)" class="space-y-3">
+        <!-- Pilihan Batch Bibit untuk Potong Stok Otomatis -->
+        <div class="bg-amber-50 p-3 rounded-lg border border-amber-200">
+          <label class="block text-xs font-semibold text-amber-900 mb-1">Ambil dari Stok Hub Bibit (Potong Otomatis)</label>
+          <select id="t_batch" onchange="onBatchSelect()" class="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="">-- Tanpa Potong Stok Hub (Sumber Luar) --</option>
+          </select>
+          <p id="t_batch_info" class="text-[11px] text-amber-800 mt-1">Pilih batch jika bibit diambil dari stok hub.</p>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Nama Pelapor</label>
@@ -765,7 +774,36 @@
       lucide.createIcons();
     }
 
-    // CRUD Operations
+    // =========================================================
+    // PEMOTONGAN STOK BIBIT OTOMATIS & CRUD
+    // =========================================================
+    function openTanamModal() {
+      const sel = document.getElementById('t_batch');
+      const available = bibitData.filter(b => Number(b.jumlah_tersedia) > 0);
+      sel.innerHTML = '<option value="">-- Tanpa Potong Stok Hub (Sumber Luar) --</option>' +
+        available.map(b => `<option value="${b.id}">${b.kode_batch} — ${b.jenis_pohon} (Stok: ${b.jumlah_tersedia})</option>`).join('');
+      document.getElementById('t_batch_info').textContent = 'Pilih batch jika bibit diambil dari stok hub.';
+      openModal('modalTanam');
+    }
+
+    function onBatchSelect() {
+      const batchId = document.getElementById('t_batch').value;
+      const info = document.getElementById('t_batch_info');
+      const jenisInput = document.getElementById('t_jenis');
+      const jumlahInput = document.getElementById('t_jumlah');
+
+      if (!batchId) {
+        info.textContent = 'Pilih batch jika bibit diambil dari stok hub.';
+        return;
+      }
+      const batch = bibitData.find(b => String(b.id) === String(batchId));
+      if (batch) {
+        jenisInput.value = batch.jenis_pohon;
+        jumlahInput.max = batch.jumlah_tersedia;
+        info.textContent = `Stok tersedia di batch ${batch.kode_batch}: ${batch.jumlah_tersedia} bibit. Akan otomatis dipotong saat laporan dikirim.`;
+      }
+    }
+
     async function submitBibit(e) {
       e.preventDefault();
       if (currentRole !== 'admin') return alert('Hanya Admin yang bisa menambah stok bibit.');
@@ -799,14 +837,29 @@
       e.preventDefault();
       if (!currentUser) return alert('Silakan login terlebih dahulu.');
       const btn = document.getElementById('btnSaveTanam');
-      btn.disabled = true; btn.textContent = 'Mengompres & Mengirim...';
+      btn.disabled = true; btn.textContent = 'Memproses...';
+
       try {
+        const batchId = document.getElementById('t_batch').value || null;
+        const jumlahDitanam = Number(document.getElementById('t_jumlah').value);
+        let selectedBatch = null;
+
+        if (batchId) {
+          selectedBatch = bibitData.find(b => String(b.id) === String(batchId));
+          if (!selectedBatch) throw new Error('Batch bibit tidak ditemukan.');
+          const stokSaatIni = Number(selectedBatch.jumlah_tersedia) || 0;
+          if (jumlahDitanam > stokSaatIni) {
+            throw new Error(`Jumlah ditanam (${jumlahDitanam}) melebihi stok batch (${stokSaatIni}).`);
+          }
+        }
+
         const fotoUrl = await uploadFotoPohon('t_foto');
         const payload = {
+          batch_id: batchId,
           nama_pelapor: document.getElementById('t_pelapor').value.trim(),
           nama_event: document.getElementById('t_event').value.trim(),
           jenis_pohon: document.getElementById('t_jenis').value.trim(),
-          jumlah_ditanam: Number(document.getElementById('t_jumlah').value),
+          jumlah_ditanam: jumlahDitanam,
           tinggi_cm: Number(document.getElementById('t_tinggi').value) || 0,
           lebar_tajuk_cm: Number(document.getElementById('t_tajuk').value) || 0,
           latitude: document.getElementById('t_lat').value ? Number(document.getElementById('t_lat').value) : null,
@@ -815,11 +868,23 @@
           catatan: document.getElementById('t_catatan').value.trim(),
           foto_url: fotoUrl
         };
-        const { error } = await db.from('laporan_tanam').insert([payload]);
-        if (error) throw error;
+
+        const { error: insertErr } = await db.from('laporan_tanam').insert([payload]);
+        if (insertErr) throw insertErr;
+
+        if (selectedBatch) {
+          const sisaStok = Math.max(0, (Number(selectedBatch.jumlah_tersedia) || 0) - jumlahDitanam);
+          const nextStatus = sisaStok === 0 ? 'habis' : selectedBatch.status;
+          const { error: updateErr } = await db
+            .from('hub_bibit')
+            .update({ jumlah_tersedia: sisaStok, status: nextStatus })
+            .eq('id', selectedBatch.id);
+          if (updateErr) throw updateErr;
+        }
+
         closeModal('modalTanam');
         e.target.reset();
-        loadAllData();
+        await loadAllData();
       } catch (err) {
         alert('Gagal mengirim: ' + err.message);
       } finally {
