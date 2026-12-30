@@ -72,7 +72,7 @@
   <main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
 
     <!-- Quick Action Bar -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div class="flex flex-wrap gap-2 items-center">
         <button id="btnAddBibit" onclick="openModal('modalBibit')" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm items-center gap-2 transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Bibit Masuk
@@ -87,6 +87,29 @@
       <button onclick="shareWhatsApp()" class="bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition">
         <i data-lucide="share-2" class="w-4 h-4"></i> Bagikan Ringkasan WA
       </button>
+    </div>
+
+    <!-- Filter Peta & Pencarian Cepat -->
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div class="relative">
+        <input type="text" id="searchQuery" oninput="onFilterChange()" placeholder="Cari pohon, kegiatan, pelapor..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500" />
+      </div>
+      <div>
+        <select id="filterJenis" onchange="onFilterChange()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="all">Semua Jenis Pohon</option>
+        </select>
+      </div>
+      <div>
+        <select id="filterEvent" onchange="onFilterChange()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="all">Semua Kegiatan</option>
+        </select>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <span id="filterResultCount" class="text-xs text-slate-500">0 titik cocok</span>
+        <button type="button" onclick="resetFilters()" class="text-xs font-medium text-emerald-700 hover:underline px-2 py-1">
+          Reset Filter
+        </button>
+      </div>
     </div>
 
     <!-- TAB 1: RINGKASAN & PETA -->
@@ -442,6 +465,62 @@
     }
 
     // =========================================================
+    // FILTER PETA & PENCARIAN CEPAT
+    // =========================================================
+    function populateFilterOptions() {
+      const jenisSel = document.getElementById('filterJenis');
+      const eventSel = document.getElementById('filterEvent');
+      const prevJenis = jenisSel.value;
+      const prevEvent = eventSel.value;
+
+      const jenisList = [...new Set(tanamData.map(x => (x.jenis_pohon || '').trim()).filter(Boolean))].sort();
+      const eventList = [...new Set(tanamData.map(x => (x.nama_event || '').trim()).filter(Boolean))].sort();
+
+      jenisSel.innerHTML = '<option value="all">Semua Jenis Pohon</option>' +
+        jenisList.map(j => `<option value="${j.replace(/"/g, '&quot;')}">${j}</option>`).join('');
+      eventSel.innerHTML = '<option value="all">Semua Kegiatan</option>' +
+        eventList.map(ev => `<option value="${ev.replace(/"/g, '&quot;')}">${ev}</option>`).join('');
+
+      if (jenisList.includes(prevJenis)) jenisSel.value = prevJenis;
+      if (eventList.includes(prevEvent)) eventSel.value = prevEvent;
+    }
+
+    function getFilteredTanam() {
+      const q = (document.getElementById('searchQuery')?.value || '').trim().toLowerCase();
+      const jenis = document.getElementById('filterJenis')?.value || 'all';
+      const ev = document.getElementById('filterEvent')?.value || 'all';
+
+      return tanamData.filter(item => {
+        if (jenis !== 'all' && (item.jenis_pohon || '').trim() !== jenis) return false;
+        if (ev !== 'all' && (item.nama_event || '').trim() !== ev) return false;
+        if (q) {
+          const hay = [
+            item.jenis_pohon,
+            item.nama_event,
+            item.nama_pelapor,
+            item.catatan
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function onFilterChange() {
+      const filtered = getFilteredTanam();
+      document.getElementById('filterResultCount').textContent = `${filtered.length} dari ${tanamData.length} titik`;
+      renderMap(filtered);
+      renderTanam(filtered);
+    }
+
+    function resetFilters() {
+      document.getElementById('searchQuery').value = '';
+      document.getElementById('filterJenis').value = 'all';
+      document.getElementById('filterEvent').value = 'all';
+      onFilterChange();
+    }
+
+    // =========================================================
     // KOMPRESI & UPLOAD FOTO OTOMATIS (HTML5 Canvas -> Supabase)
     // =========================================================
     function compressImage(file, maxWidth = 1000, quality = 0.7) {
@@ -562,7 +641,7 @@
         }
       }
       renderBibit();
-      renderTanam();
+      renderTanam(getFilteredTanam());
       lucide.createIcons();
     }
 
@@ -622,6 +701,7 @@
         tanamData = resTanam.data || [];
         logData = resLog.error ? [] : (resLog.data || []);
         setConnectionStatus(true, 'Online (Supabase)');
+        populateFilterOptions();
         renderAll();
       } catch (err) {
         console.error(err);
@@ -631,11 +711,13 @@
     }
 
     function renderAll() {
+      const filtered = getFilteredTanam();
+      document.getElementById('filterResultCount').textContent = `${filtered.length} dari ${tanamData.length} titik`;
       renderKPI();
-      renderMap();
+      renderMap(filtered);
       renderChart();
       renderBibit();
-      renderTanam();
+      renderTanam(filtered);
       lucide.createIcons();
     }
 
@@ -657,12 +739,12 @@
       document.getElementById('kpiUkuran').textContent = `${avgTinggi} / ${avgTajuk} cm`;
     }
 
-    function renderMap() {
+    function renderMap(list = tanamData) {
       markersLayer.clearLayers();
       const bounds = [];
       const colorMap = { tumbuh_sehat: '#10b981', butuh_rawat: '#f59e0b', mati_hilang: '#f43f5e' };
 
-      tanamData.forEach(item => {
+      list.forEach(item => {
         const lat = parseFloat(item.latitude);
         const lng = parseFloat(item.longitude);
         if (!isNaN(lat) && !isNaN(lng)) {
@@ -739,15 +821,15 @@
       `).join('');
     }
 
-    function renderTanam() {
+    function renderTanam(baseList = getFilteredTanam()) {
       const grid = document.getElementById('tanamGrid');
       const isAdmin = currentRole === 'admin';
       const canEdit = currentRole === 'admin' || currentRole === 'relawan';
       const filter = document.getElementById('filterStatus').value;
-      const list = filter === 'all' ? tanamData : tanamData.filter(x => x.status_terkini === filter);
+      const list = filter === 'all' ? baseList : baseList.filter(x => x.status_terkini === filter);
 
       if (list.length === 0) {
-        grid.innerHTML = '<div class="col-span-full text-center py-10 text-slate-400">Belum ada laporan tanam pada filter ini.</div>';
+        grid.innerHTML = '<div class="col-span-full text-center py-10 text-slate-400">Belum ada laporan tanam yang cocok dengan filter.</div>';
         return;
       }
 
@@ -1005,7 +1087,6 @@
         }).eq('id', id);
         if (updErr) throw updErr;
 
-        // Catat ke riwayat pertumbuhan / log pemeliharaan
         const { error: logErr } = await db.from('log_pemeliharaan').insert([{
           laporan_id: id,
           tinggi_cm: tinggiBaru,
