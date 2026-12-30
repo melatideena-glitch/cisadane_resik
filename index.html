@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cisadane Resik — Dashboard Hub Bibit & Laporan Tanam</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Leaflet CSS & JS (Peta) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Chart.js (Grafik) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    #map { height: 340px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    .tab-active { border-bottom: 3px solid #059669; color: #059669; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="bg-white/20 p-2 rounded-lg">
+          <i data-lucide="sprout" class="w-6 h-6 text-emerald-100"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">Cisadane Resik</h1>
+          <p class="text-xs text-emerald-100">Hub Bibit & Monitoring Tanam Pohon</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="connStatus" class="text-xs bg-emerald-800/80 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse" id="connDot"></span>
+          <span id="connText">Menghubungkan...</span>
+        </span>
+        <button onclick="loadAllData()" title="Muat Ulang Data" class="p-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg transition">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200 sticky top-[64px] z-20">
+    <div class="max-w-6xl mx-auto px-4 flex gap-6 overflow-x-auto">
+      <button onclick="switchTab('ringkasan')" id="tab-ringkasan" class="tab-active py-3 text-sm whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Ringkasan & Peta
+      </button>
+      <button onclick="switchTab('bibit')" id="tab-bibit" class="py-3 text-sm text-slate-500 hover:text-emerald-700 whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="package" class="w-4 h-4"></i> Hub Bibit
+      </button>
+      <button onclick="switchTab('tanam')" id="tab-tanam" class="py-3 text-sm text-slate-500 hover:text-emerald-700 whitespace-nowrap flex items-center gap-2">
+        <i data-lucide="trees" class="w-4 h-4"></i> Laporan Tanam & Pelihara
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
+
+    <!-- Quick Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex flex-wrap gap-2">
+        <button onclick="openModal('modalBibit')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Bibit Masuk
+        </button>
+        <button onclick="openModal('modalTanam')" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition">
+          <i data-lucide="map-pin" class="w-4 h-4"></i> Lapor Tanam Baru
+        </button>
+      </div>
+      <button onclick="shareWhatsApp()" class="bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition">
+        <i data-lucide="share-2" class="w-4 h-4"></i> Bagikan Ringkasan WA
+      </button>
+    </div>
+
+    <!-- TAB 1: RINGKASAN & PETA -->
+    <section id="view-ringkasan" class="space-y-6">
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Stok Bibit di Hub</p>
+          <p id="kpiStok" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-1">Bibit siap tanam / semai</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Pohon Ditanam</p>
+          <p id="kpiDitanam" class="text-2xl font-bold text-teal-700 mt-1">0</p>
+          <p id="kpiTitik" class="text-[11px] text-slate-400 mt-1">Dari 0 titik laporan</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Survival Rate</p>
+          <p id="kpiSurvival" class="text-2xl font-bold text-blue-700 mt-1">0%</p>
+          <p class="text-[11px] text-slate-400 mt-1">Persentase tumbuh sehat</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Rata-rata Tinggi / Tajuk</p>
+          <p id="kpiUkuran" class="text-xl font-bold text-amber-700 mt-1">0 / 0 cm</p>
+          <p class="text-[11px] text-slate-400 mt-1">Pohon hidup terpantau</p>
+        </div>
+      </div>
+
+      <!-- Map & Chart -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-sm text-slate-700 flex items-center gap-2">
+              <i data-lucide="map" class="w-4 h-4 text-emerald-600"></i> Peta Sebaran Titik Tanam (Cisadane)
+            </h2>
+            <div class="flex gap-2 text-[11px]">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Sehat</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Butuh Rawat</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Mati/Hilang</span>
+            </div>
+          </div>
+          <div id="map"></div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col">
+          <h2 class="font-semibold text-sm text-slate-700 mb-3 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-600"></i> Status Kesehatan Pohon
+          </h2>
+          <div class="flex-1 flex items-center justify-center relative min-h-[240px]">
+            <canvas id="statusChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HUB BIBIT -->
+    <section id="view-bibit" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="font-semibold text-slate-700">Daftar Batch Bibit (Server Supabase)</h2>
+          <span id="bibitCount" class="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full font-medium">0 batch</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+              <tr>
+                <th class="px-4 py-3">Kode Batch</th>
+                <th class="px-4 py-3">Jenis Pohon</th>
+                <th class="px-4 py-3">Kategori</th>
+                <th class="px-4 py-3">Sumber</th>
+                <th class="px-4 py-3 text-right">Stok</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="bibitTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="7" class="text-center py-8 text-slate-400">Memuat data bibit...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LAPORAN TANAM & PELIHARA -->
+    <section id="view-tanam" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-slate-700">Riwayat Laporan Tanam & Monitoring</h2>
+        <select id="filterStatus" onchange="renderTanam()" class="text-sm border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+          <option value="all">Semua Status</option>
+          <option value="tumbuh_sehat">Tumbuh Sehat</option>
+          <option value="butuh_rawat">Butuh Rawat</option>
+          <option value="mati_hilang">Mati / Hilang</option>
+        </select>
+      </div>
+      <div id="tanamGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="col-span-full text-center py-10 text-slate-400">Memuat laporan tanam...</div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400">
+      Yayasan Cisadane Resik • Terhubung ke Supabase PostgreSQL (Real-time)
+    </div>
+  </footer>
+
+  <!-- MODAL: TAMBAH BIBIT -->
+  <div id="modalBibit" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-slate-800">Tambah Stok Bibit Masuk</h3>
+        <button onclick="closeModal('modalBibit')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitBibit(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Kode Batch</label>
+          <input type="text" id="b_kode" required placeholder="Contoh: CR-BMB-2612-01" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Pohon</label>
+          <input type="text" id="b_jenis" required placeholder="Contoh: Bambu Petung / Trembesi" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Kategori Fungsi</label>
+            <select id="b_kategori" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="penahan_erosi">Penahan Erosi</option>
+              <option value="peneduh">Peneduh</option>
+              <option value="buah_pakan">Buah / Pakan</option>
+              <option value="estetika">Estetika</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah Bibit</label>
+            <input type="number" id="b_jumlah" min="1" required value="50" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Sumber Bibit</label>
+            <input type="text" id="b_sumber" placeholder="CSR / Donasi / Semai" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
+            <select id="b_status" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+              <option value="siap_tanam">Siap Tanam</option>
+              <option value="semai">Masa Semai</option>
+              <option value="habis">Habis</option>
+            </select>
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modalBibit')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" id="btnSaveBibit" class="px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg">Simpan ke Server</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LAPOR TANAM -->
+  <div id="modalTanam" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl my-8">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-slate-800">Lapor Tanam Pohon Baru</h3>
+        <button onclick="closeModal('modalTanam')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitTanam(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Pelapor</label>
+            <input type="text" id="t_pelapor" required placeholder="Nama relawan" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Kegiatan</label>
+            <input type="text" id="t_event" placeholder="Tanam Cisadane #12" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Pohon</label>
+            <input type="text" id="t_jenis" required placeholder="Contoh: Ketapang" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah Ditanam</label>
+            <input type="number" id="t_jumlah" min="1" required value="10" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+          <div>
+            <label class="block text-xs font-medium text-emerald-800 mb-1">Tinggi Pohon (cm)</label>
+            <input type="number" id="t_tinggi" min="0" step="0.1" value="80" class="w-full border border-emerald-300 rounded-lg px-3 py-1.5 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-emerald-800 mb-1">Lebar Tajuk (cm)</label>
+            <input type="number" id="t_tajuk" min="0" step="0.1" value="35" class="w-full border border-emerald-300 rounded-lg px-3 py-1.5 text-sm bg-white" />
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-medium text-slate-600">Koordinat GPS</label>
+            <button type="button" onclick="getGPS()" class="text-xs text-emerald-600 hover:underline font-medium flex items-center gap-1">
+              <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Ambil GPS Otomatis
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" step="any" id="t_lat" placeholder="Latitude (-6.17...)" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+            <input type="number" step="any" id="t_lng" placeholder="Longitude (106.63...)" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Status Terkini</label>
+          <select id="t_status" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="tumbuh_sehat">Tumbuh Sehat</option>
+            <option value="butuh_rawat">Butuh Rawat</option>
+            <option value="mati_hilang">Mati / Hilang</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Catatan Lokasi / Kondisi</label>
+          <textarea id="t_catatan" rows="2" placeholder="Dekat bantaran jembatan..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modalTanam')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" id="btnSaveTanam" class="px-4 py-2 text-sm bg-teal-600 hover:bg-teal-700 text-white font-medium rounded-lg">Kirim Laporan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: UPDATE PEMELIHARAAN -->
+  <div id="modalUpdate" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-slate-800">Update Monitoring Pohon</h3>
+        <button onclick="closeModal('modalUpdate')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitUpdate(event)" class="space-y-3">
+        <input type="hidden" id="u_id" />
+        <p id="u_title" class="text-sm font-medium text-emerald-700 bg-emerald-50 px-3 py-2 rounded-lg"></p>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Tinggi Terbaru (cm)</label>
+            <input type="number" id="u_tinggi" min="0" step="0.1" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Lebar Tajuk Terbaru (cm)</label>
+            <input type="number" id="u_tajuk" min="0" step="0.1" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Status Kesehatan</label>
+          <select id="u_status" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="tumbuh_sehat">Tumbuh Sehat</option>
+            <option value="butuh_rawat">Butuh Rawat</option>
+            <option value="mati_hilang">Mati / Hilang</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Catatan Pemeliharaan</label>
+          <textarea id="u_catatan" rows="2" placeholder="Disiram, dipupuk, pasang ajir..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modalUpdate')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" id="btnSaveUpdate" class="px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg">Simpan Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // KONFIGURASI SUPABASE (SUDAH TERISI OTOMATIS)
+    // =========================================================
+    const SUPABASE_URL = "https://wqwygxlkhqzrhtcqakro.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_MdC6x80c2C46hOsPPKnpvw_ZFhPuaiC";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let bibitData = [];
+    let tanamData = [];
+    let map, markersLayer, statusChart;
+
+    // Inisialisasi awal
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      initMap();
+      loadAllData();
+    });
+
+    function initMap() {
+      // Koordinat tengah aliran Sungai Cisadane (Tangerang)
+      map = L.map('map').setView([-6.1783, 106.6319], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function setConnectionStatus(ok, text) {
+      const dot = document.getElementById('connDot');
+      const label = document.getElementById('connText');
+      label.textContent = text;
+      dot.className = ok
+        ? 'w-2 h-2 rounded-full bg-emerald-300'
+        : 'w-2 h-2 rounded-full bg-rose-400';
+    }
+
+    async function loadAllData() {
+      try {
+        const [resBibit, resTanam] = await Promise.all([
+          db.from('hub_bibit').select('*').order('created_at', { ascending: false }),
+          db.from('laporan_tanam').select('*').order('created_at', { ascending: false })
+        ]);
+
+        if (resBibit.error) throw resBibit.error;
+        if (resTanam.error) throw resTanam.error;
+
+        bibitData = resBibit.data || [];
+        tanamData = resTanam.data || [];
+
+        setConnectionStatus(true, 'Online (Supabase)');
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        setConnectionStatus(false, 'Gagal Konek');
+        alert('Gagal memuat data dari Supabase: ' + err.message);
+      }
+    }
+
+    function renderAll() {
+      renderKPI();
+      renderMap();
+      renderChart();
+      renderBibit();
+      renderTanam();
+      lucide.createIcons();
+    }
+
+    function renderKPI() {
+      const totalStok = bibitData.reduce((s, x) => s + (Number(x.jumlah_tersedia) || 0), 0);
+      const totalDitanam = tanamData.reduce((s, x) => s + (Number(x.jumlah_ditanam) || 0), 0);
+      const sehatItems = tanamData.filter(x => x.status_terkini === 'tumbuh_sehat');
+      const totalSehat = sehatItems.reduce((s, x) => s + (Number(x.jumlah_ditanam) || 0), 0);
+      const survival = totalDitanam > 0 ? Math.round((totalSehat / totalDitanam) * 100) : 0;
+
+      const hidup = tanamData.filter(x => x.status_terkini !== 'mati_hilang');
+      const avgTinggi = hidup.length
+        ? (hidup.reduce((s, x) => s + (Number(x.tinggi_cm) || 0), 0) / hidup.length).toFixed(0)
+        : 0;
+      const avgTajuk = hidup.length
+        ? (hidup.reduce((s, x) => s + (Number(x.lebar_tajuk_cm) || 0), 0) / hidup.length).toFixed(0)
+        : 0;
+
+      document.getElementById('kpiStok').textContent = totalStok.toLocaleString('id-ID');
+      document.getElementById('kpiDitanam').textContent = totalDitanam.toLocaleString('id-ID');
+      document.getElementById('kpiTitik').textContent = `Dari ${tanamData.length} titik laporan`;
+      document.getElementById('kpiSurvival').textContent = `${survival}%`;
+      document.getElementById('kpiUkuran').textContent = `${avgTinggi} / ${avgTajuk} cm`;
+    }
+
+    function renderMap() {
+      markersLayer.clearLayers();
+      const bounds = [];
+      const colorMap = {
+        tumbuh_sehat: '#10b981',
+        butuh_rawat: '#f59e0b',
+        mati_hilang: '#f43f5e'
+      };
+
+      tanamData.forEach(item => {
+        const lat = parseFloat(item.latitude);
+        const lng = parseFloat(item.longitude);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          const color = colorMap[item.status_terkini] || '#10b981';
+          const marker = L.circleMarker([lat, lng], {
+            radius: 9,
+            fillColor: color,
+            color: '#fff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.9
+          }).bindPopup(`
+            <div class="text-xs space-y-1">
+              <div class="font-bold text-slate-800">${item.jenis_pohon} (${item.jumlah_ditanam} pohon)</div>
+              <div class="text-slate-600">${item.nama_event || 'Penanaman Relawan'}</div>
+              <div>Tinggi: <b>${item.tinggi_cm || 0} cm</b> | Tajuk: <b>${item.lebar_tajuk_cm || 0} cm</b></div>
+              <div>Pelapor: ${item.nama_pelapor || '-'}</div>
+            </div>
+          `);
+          marker.addTo(markersLayer);
+          bounds.push([lat, lng]);
+        }
+      });
+
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+      }
+    }
+
+    function renderChart() {
+      let sehat = 0, rawat = 0, mati = 0;
+      tanamData.forEach(x => {
+        const jml = Number(x.jumlah_ditanam) || 0;
+        if (x.status_terkini === 'tumbuh_sehat') sehat += jml;
+        else if (x.status_terkini === 'butuh_rawat') rawat += jml;
+        else mati += jml;
+      });
+
+      const ctx = document.getElementById('statusChart').getContext('2d');
+      if (statusChart) statusChart.destroy();
+      statusChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Tumbuh Sehat', 'Butuh Rawat', 'Mati/Hilang'],
+          datasets: [{
+            data: [sehat, rawat, mati],
+            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }
+
+    function renderBibit() {
+      const tbody = document.getElementById('bibitTableBody');
+      document.getElementById('bibitCount').textContent = `${bibitData.length} batch`;
+      if (bibitData.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada data bibit. Klik "Tambah Bibit Masuk".</td></tr>';
+        return;
+      }
+      tbody.innerHTML = bibitData.map(b => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700">${b.kode_batch}</td>
+          <td class="px-4 py-3 font-medium">${b.jenis_pohon}</td>
+          <td class="px-4 py-3 text-xs text-slate-500 capitalize">${(b.kategori || '').replace('_', ' ')}</td>
+          <td class="px-4 py-3 text-xs text-slate-500">${b.sumber_bibit || '-'}</td>
+          <td class="px-4 py-3 text-right font-bold text-emerald-700">${b.jumlah_tersedia}</td>
+          <td class="px-4 py-3">
+            <span class="text-[11px] px-2 py-0.5 rounded-full font-medium ${b.status === 'siap_tanam' ? 'bg-emerald-100 text-emerald-700' : b.status === 'semai' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'}">
+              ${(b.status || '').replace('_', ' ')}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-center">
+            <button onclick="deleteBibit('${b.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Hapus">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderTanam() {
+      const grid = document.getElementById('tanamGrid');
+      const filter = document.getElementById('filterStatus').value;
+      const list = filter === 'all' ? tanamData : tanamData.filter(x => x.status_terkini === filter);
+
+      if (list.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-center py-10 text-slate-400">Belum ada laporan tanam pada filter ini.</div>';
+        return;
+      }
+
+      const badge = {
+        tumbuh_sehat: '<span class="text-[11px] bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">Tumbuh Sehat</span>',
+        butuh_rawat: '<span class="text-[11px] bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">Butuh Rawat</span>',
+        mati_hilang: '<span class="text-[11px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full font-medium">Mati / Hilang</span>'
+      };
+
+      grid.innerHTML = list.map(t => `
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-800">${t.jenis_pohon}</h3>
+                <p class="text-xs text-slate-500">${t.nama_event || 'Penanaman Relawan'} • ${t.jumlah_ditanam} pohon</p>
+              </div>
+              ${badge[t.status_terkini] || ''}
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-3 bg-slate-50 p-2.5 rounded-lg text-xs">
+              <div><span class="text-slate-400 block">Tinggi Pohon</span><strong class="text-slate-700">${t.tinggi_cm || 0} cm</strong></div>
+              <div><span class="text-slate-400 block">Lebar Tajuk</span><strong class="text-slate-700">${t.lebar_tajuk_cm || 0} cm</strong></div>
+            </div>
+            ${t.catatan ? `<p class="text-xs text-slate-600 mt-2 italic">"${t.catatan}"</p>` : ''}
+            <p class="text-[11px] text-slate-400 mt-2">Pelapor: ${t.nama_pelapor || '-'} • ${new Date(t.created_at).toLocaleDateString('id-ID')}</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <button onclick='openUpdate(${JSON.stringify(t).replace(/'/g, "&#39;")})' class="text-xs font-medium text-emerald-700 hover:underline flex items-center gap-1">
+              <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Update Rawat / Ukuran
+            </button>
+            <button onclick="deleteTanam('${t.id}')" class="text-rose-400 hover:text-rose-600 p-1" title="Hapus">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    // CRUD Operations
+    async function submitBibit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveBibit');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      const payload = {
+        kode_batch: document.getElementById('b_kode').value.trim(),
+        jenis_pohon: document.getElementById('b_jenis').value.trim(),
+        kategori: document.getElementById('b_kategori').value,
+        jumlah_tersedia: Number(document.getElementById('b_jumlah').value),
+        sumber_bibit: document.getElementById('b_sumber').value.trim(),
+        status: document.getElementById('b_status').value
+      };
+      const { error } = await db.from('hub_bibit').insert([payload]);
+      btn.disabled = false; btn.textContent = 'Simpan ke Server';
+      if (error) return alert('Gagal menyimpan: ' + error.message);
+      closeModal('modalBibit');
+      e.target.reset();
+      loadAllData();
+    }
+
+    async function deleteBibit(id) {
+      if (!confirm('Hapus batch bibit ini?')) return;
+      const { error } = await db.from('hub_bibit').delete().eq('id', id);
+      if (error) return alert('Gagal hapus: ' + error.message);
+      loadAllData();
+    }
+
+    async function submitTanam(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveTanam');
+      btn.disabled = true; btn.textContent = 'Mengirim...';
+      const payload = {
+        nama_pelapor: document.getElementById('t_pelapor').value.trim(),
+        nama_event: document.getElementById('t_event').value.trim(),
+        jenis_pohon: document.getElementById('t_jenis').value.trim(),
+        jumlah_ditanam: Number(document.getElementById('t_jumlah').value),
+        tinggi_cm: Number(document.getElementById('t_tinggi').value) || 0,
+        lebar_tajuk_cm: Number(document.getElementById('t_tajuk').value) || 0,
+        latitude: document.getElementById('t_lat').value ? Number(document.getElementById('t_lat').value) : null,
+        longitude: document.getElementById('t_lng').value ? Number(document.getElementById('t_lng').value) : null,
+        status_terkini: document.getElementById('t_status').value,
+        catatan: document.getElementById('t_catatan').value.trim()
+      };
+      const { error } = await db.from('laporan_tanam').insert([payload]);
+      btn.disabled = false; btn.textContent = 'Kirim Laporan';
+      if (error) return alert('Gagal mengirim: ' + error.message);
+      closeModal('modalTanam');
+      e.target.reset();
+      loadAllData();
+    }
+
+    function openUpdate(item) {
+      document.getElementById('u_id').value = item.id;
+      document.getElementById('u_title').textContent = `${item.jenis_pohon} (${item.jumlah_ditanam} pohon) — ${item.nama_event || 'Relawan'}`;
+      document.getElementById('u_tinggi').value = item.tinggi_cm || 0;
+      document.getElementById('u_tajuk').value = item.lebar_tajuk_cm || 0;
+      document.getElementById('u_status').value = item.status_terkini || 'tumbuh_sehat';
+      document.getElementById('u_catatan').value = item.catatan || '';
+      openModal('modalUpdate');
+    }
+
+    async function submitUpdate(e) {
+      e.preventDefault();
+      const id = document.getElementById('u_id').value;
+      const btn = document.getElementById('btnSaveUpdate');
+      btn.disabled = true; btn.textContent = 'Menyimpan...';
+      const { error } = await db.from('laporan_tanam').update({
+        tinggi_cm: Number(document.getElementById('u_tinggi').value) || 0,
+        lebar_tajuk_cm: Number(document.getElementById('u_tajuk').value) || 0,
+        status_terkini: document.getElementById('u_status').value,
+        catatan: document.getElementById('u_catatan').value.trim()
+      }).eq('id', id);
+      btn.disabled = false; btn.textContent = 'Simpan Update';
+      if (error) return alert('Gagal update: ' + error.message);
+      closeModal('modalUpdate');
+      loadAllData();
+    }
+
+    async function deleteTanam(id) {
+      if (!confirm('Hapus laporan tanam ini?')) return;
+      const { error } = await db.from('laporan_tanam').delete().eq('id', id);
+      if (error) return alert('Gagal hapus: ' + error.message);
+      loadAllData();
+    }
+
+    function getGPS() {
+      if (!navigator.geolocation) return alert('Browser tidak mendukung GPS.');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          document.getElementById('t_lat').value = pos.coords.latitude.toFixed(6);
+          document.getElementById('t_lng').value = pos.coords.longitude.toFixed(6);
+        },
+        err => alert('Gagal mengambil GPS: ' + err.message)
+      );
+    }
+
+    function shareWhatsApp() {
+      const stok = document.getElementById('kpiStok').textContent;
+      const ditanam = document.getElementById('kpiDitanam').textContent;
+      const survival = document.getElementById('kpiSurvival').textContent;
+      const ukuran = document.getElementById('kpiUkuran').textContent;
+      const text = `*Laporan Yayasan Cisadane Resik*%0A• Stok Bibit di Hub: ${stok}%0A• Total Pohon Ditanam: ${ditanam}%0A• Survival Rate: ${survival}%0A• Rata-rata Tinggi / Tajuk: ${ukuran}`;
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+    }
+
+    // UI Helpers
+    function switchTab(name) {
+      ['ringkasan', 'bibit', 'tanam'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === name) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-slate-500');
+        }
+      });
+      if (name === 'ringkasan' && map) setTimeout(() => map.invalidateSize(), 200);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+  </script>
+</body>
+</html>
