@@ -26,9 +26,9 @@
 
   <!-- Header -->
   <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-3">
-        <div class="bg-white p-1 rounded-lg shadow-sm overflow-hidden">
+        <div class="bg-white p-1 rounded-lg shadow-sm overflow-hidden shrink-0">
           <img src="logo.JPG" alt="Logo Cisadane Resik" class="w-9 h-9 object-contain" />
         </div>
         <div>
@@ -37,10 +37,16 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="connStatus" class="text-xs bg-emerald-800/80 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+        <span id="connStatus" class="hidden sm:flex text-xs bg-emerald-800/80 px-2.5 py-1 rounded-full items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse" id="connDot"></span>
           <span id="connText">Menghubungkan...</span>
         </span>
+        <!-- Auth Area -->
+        <div id="authArea" class="flex items-center gap-2">
+          <button onclick="openModal('modalLogin')" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Login
+          </button>
+        </div>
         <button onclick="loadAllData()" title="Muat Ulang Data" class="p-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg transition">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
@@ -68,13 +74,16 @@
 
     <!-- Quick Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-      <div class="flex flex-wrap gap-2">
-        <button onclick="openModal('modalBibit')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition">
+      <div class="flex flex-wrap gap-2 items-center">
+        <button id="btnAddBibit" onclick="openModal('modalBibit')" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm items-center gap-2 transition">
           <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah Bibit Masuk
         </button>
-        <button onclick="openModal('modalTanam')" class="bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm flex items-center gap-2 transition">
+        <button id="btnAddTanam" onclick="openModal('modalTanam')" class="hidden bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm items-center gap-2 transition">
           <i data-lucide="map-pin" class="w-4 h-4"></i> Lapor Tanam Baru
         </button>
+        <span id="guestHint" class="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-2 rounded-lg">
+          Mode Lihat (Publik) — Login sebagai Admin/Relawan untuk input data.
+        </span>
       </div>
       <button onclick="shareWhatsApp()" class="bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-sm font-medium px-4 py-2 rounded-lg flex items-center gap-2 transition">
         <i data-lucide="share-2" class="w-4 h-4"></i> Bagikan Ringkasan WA
@@ -83,7 +92,6 @@
 
     <!-- TAB 1: RINGKASAN & PETA -->
     <section id="view-ringkasan" class="space-y-6">
-      <!-- KPI Cards -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs text-slate-500 font-medium">Stok Bibit di Hub</p>
@@ -107,7 +115,6 @@
         </div>
       </div>
 
-      <!-- Map & Chart -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <div class="flex items-center justify-between mb-3">
@@ -150,7 +157,7 @@
                 <th class="px-4 py-3">Sumber</th>
                 <th class="px-4 py-3 text-right">Stok</th>
                 <th class="px-4 py-3">Status</th>
-                <th class="px-4 py-3 text-center">Aksi</th>
+                <th id="thBibitAksi" class="hidden px-4 py-3 text-center">Aksi</th>
               </tr>
             </thead>
             <tbody id="bibitTableBody" class="divide-y divide-slate-100">
@@ -179,12 +186,38 @@
 
   </main>
 
-  <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-400">
       Yayasan Cisadane Resik • Terhubung ke Supabase PostgreSQL (Real-time)
     </div>
   </footer>
+
+  <!-- MODAL: LOGIN -->
+  <div id="modalLogin" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> Login Pengurus / Relawan
+        </h3>
+        <button onclick="closeModal('modalLogin')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
+          <input type="email" id="l_email" required placeholder="admin@cisadaneresik.org" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Password</label>
+          <input type="password" id="l_password" required placeholder="••••••••" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <p id="loginErr" class="hidden text-xs text-rose-600 bg-rose-50 px-3 py-2 rounded-lg"></p>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modalLogin')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" id="btnLoginSubmit" class="px-4 py-2 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-lg">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- MODAL: TAMBAH BIBIT -->
   <div id="modalBibit" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
@@ -350,26 +383,24 @@
   </div>
 
   <script>
-    // =========================================================
-    // KONFIGURASI SUPABASE (SUDAH TERISI OTOMATIS)
-    // =========================================================
     const SUPABASE_URL = "https://wqwygxlkhqzrhtcqakro.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_MdC6x80c2C46hOsPPKnpvw_ZFhPuaiC";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    let currentUser = null;
+    let currentRole = null; // 'admin' | 'relawan' | null
     let bibitData = [];
     let tanamData = [];
     let map, markersLayer, statusChart;
 
-    // Inisialisasi awal
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
       initMap();
-      loadAllData();
+      await checkSession();
+      await loadAllData();
     });
 
     function initMap() {
-      // Koordinat tengah aliran Sungai Cisadane (Tangerang)
       map = L.map('map').setView([-6.1783, 106.6319], 12);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
@@ -377,13 +408,119 @@
       markersLayer = L.layerGroup().addTo(map);
     }
 
+    // =========================================================
+    // SISTEM LOGIN & HAK AKSES (ADMIN VS RELAWAN)
+    // =========================================================
+    async function checkSession() {
+      const { data: { session } } = await db.auth.getSession();
+      if (session && session.user) {
+        currentUser = session.user;
+        currentRole = await fetchUserRole(session.user.email);
+      } else {
+        currentUser = null;
+        currentRole = null;
+      }
+      applyRoleUI();
+    }
+
+    async function fetchUserRole(email) {
+      const { data, error } = await db
+        .from('user_roles')
+        .select('role')
+        .eq('email', email)
+        .maybeSingle();
+      if (!error && data && data.role) return data.role;
+      // Fallback jika tabel user_roles belum terisi
+      if (email === 'admin@cisadaneresik.org') return 'admin';
+      return 'relawan';
+    }
+
+    function applyRoleUI() {
+      const authArea = document.getElementById('authArea');
+      const btnAddBibit = document.getElementById('btnAddBibit');
+      const btnAddTanam = document.getElementById('btnAddTanam');
+      const guestHint = document.getElementById('guestHint');
+      const thBibitAksi = document.getElementById('thBibitAksi');
+
+      if (!currentUser) {
+        authArea.innerHTML = `
+          <button onclick="openModal('modalLogin')" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Login
+          </button>`;
+        btnAddBibit.classList.add('hidden'); btnAddBibit.classList.remove('flex');
+        btnAddTanam.classList.add('hidden'); btnAddTanam.classList.remove('flex');
+        guestHint.classList.remove('hidden');
+        thBibitAksi.classList.add('hidden');
+      } else {
+        const isAdmin = currentRole === 'admin';
+        const roleBadge = isAdmin
+          ? '<span class="bg-amber-400 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Admin</span>'
+          : '<span class="bg-emerald-200 text-emerald-900 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Relawan</span>';
+        authArea.innerHTML = `
+          <div class="flex items-center gap-2 bg-emerald-800/70 px-2.5 py-1 rounded-lg">
+            ${roleBadge}
+            <button onclick="logout()" class="text-xs text-emerald-100 hover:text-white font-medium flex items-center gap-1">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
+            </button>
+          </div>`;
+
+        guestHint.classList.add('hidden');
+        btnAddTanam.classList.remove('hidden'); btnAddTanam.classList.add('flex');
+
+        if (isAdmin) {
+          btnAddBibit.classList.remove('hidden'); btnAddBibit.classList.add('flex');
+          thBibitAksi.classList.remove('hidden');
+        } else {
+          btnAddBibit.classList.add('hidden'); btnAddBibit.classList.remove('flex');
+          thBibitAksi.classList.add('hidden');
+        }
+      }
+      renderBibit();
+      renderTanam();
+      lucide.createIcons();
+    }
+
+    async function submitLogin(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('loginErr');
+      const btn = document.getElementById('btnLoginSubmit');
+      errBox.classList.add('hidden');
+      btn.disabled = true; btn.textContent = 'Memeriksa...';
+
+      const email = document.getElementById('l_email').value.trim();
+      const password = document.getElementById('l_password').value;
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      btn.disabled = false; btn.textContent = 'Masuk';
+
+      if (error) {
+        errBox.textContent = 'Login gagal: ' + error.message;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      currentUser = data.user;
+      currentRole = await fetchUserRole(data.user.email);
+      closeModal('modalLogin');
+      e.target.reset();
+      applyRoleUI();
+    }
+
+    async function logout() {
+      await db.auth.signOut();
+      currentUser = null;
+      currentRole = null;
+      applyRoleUI();
+    }
+
+    // =========================================================
+    // LOAD & RENDER DATA
+    // =========================================================
     function setConnectionStatus(ok, text) {
       const dot = document.getElementById('connDot');
       const label = document.getElementById('connText');
       label.textContent = text;
-      dot.className = ok
-        ? 'w-2 h-2 rounded-full bg-emerald-300'
-        : 'w-2 h-2 rounded-full bg-rose-400';
+      dot.className = ok ? 'w-2 h-2 rounded-full bg-emerald-300' : 'w-2 h-2 rounded-full bg-rose-400';
     }
 
     async function loadAllData() {
@@ -392,13 +529,10 @@
           db.from('hub_bibit').select('*').order('created_at', { ascending: false }),
           db.from('laporan_tanam').select('*').order('created_at', { ascending: false })
         ]);
-
         if (resBibit.error) throw resBibit.error;
         if (resTanam.error) throw resTanam.error;
-
         bibitData = resBibit.data || [];
         tanamData = resTanam.data || [];
-
         setConnectionStatus(true, 'Online (Supabase)');
         renderAll();
       } catch (err) {
@@ -425,12 +559,8 @@
       const survival = totalDitanam > 0 ? Math.round((totalSehat / totalDitanam) * 100) : 0;
 
       const hidup = tanamData.filter(x => x.status_terkini !== 'mati_hilang');
-      const avgTinggi = hidup.length
-        ? (hidup.reduce((s, x) => s + (Number(x.tinggi_cm) || 0), 0) / hidup.length).toFixed(0)
-        : 0;
-      const avgTajuk = hidup.length
-        ? (hidup.reduce((s, x) => s + (Number(x.lebar_tajuk_cm) || 0), 0) / hidup.length).toFixed(0)
-        : 0;
+      const avgTinggi = hidup.length ? (hidup.reduce((s, x) => s + (Number(x.tinggi_cm) || 0), 0) / hidup.length).toFixed(0) : 0;
+      const avgTajuk = hidup.length ? (hidup.reduce((s, x) => s + (Number(x.lebar_tajuk_cm) || 0), 0) / hidup.length).toFixed(0) : 0;
 
       document.getElementById('kpiStok').textContent = totalStok.toLocaleString('id-ID');
       document.getElementById('kpiDitanam').textContent = totalDitanam.toLocaleString('id-ID');
@@ -442,11 +572,7 @@
     function renderMap() {
       markersLayer.clearLayers();
       const bounds = [];
-      const colorMap = {
-        tumbuh_sehat: '#10b981',
-        butuh_rawat: '#f59e0b',
-        mati_hilang: '#f43f5e'
-      };
+      const colorMap = { tumbuh_sehat: '#10b981', butuh_rawat: '#f59e0b', mati_hilang: '#f43f5e' };
 
       tanamData.forEach(item => {
         const lat = parseFloat(item.latitude);
@@ -454,12 +580,7 @@
         if (!isNaN(lat) && !isNaN(lng)) {
           const color = colorMap[item.status_terkini] || '#10b981';
           const marker = L.circleMarker([lat, lng], {
-            radius: 9,
-            fillColor: color,
-            color: '#fff',
-            weight: 2,
-            opacity: 1,
-            fillOpacity: 0.9
+            radius: 9, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9
           }).bindPopup(`
             <div class="text-xs space-y-1">
               <div class="font-bold text-slate-800">${item.jenis_pohon} (${item.jumlah_ditanam} pohon)</div>
@@ -473,9 +594,7 @@
         }
       });
 
-      if (bounds.length > 0) {
-        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
-      }
+      if (bounds.length > 0) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
     }
 
     function renderChart() {
@@ -486,32 +605,24 @@
         else if (x.status_terkini === 'butuh_rawat') rawat += jml;
         else mati += jml;
       });
-
       const ctx = document.getElementById('statusChart').getContext('2d');
       if (statusChart) statusChart.destroy();
       statusChart = new Chart(ctx, {
         type: 'doughnut',
         data: {
           labels: ['Tumbuh Sehat', 'Butuh Rawat', 'Mati/Hilang'],
-          datasets: [{
-            data: [sehat, rawat, mati],
-            backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'],
-            borderWidth: 2
-          }]
+          datasets: [{ data: [sehat, rawat, mati], backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'], borderWidth: 2 }]
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } }
-        }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
       });
     }
 
     function renderBibit() {
       const tbody = document.getElementById('bibitTableBody');
+      const isAdmin = currentRole === 'admin';
       document.getElementById('bibitCount').textContent = `${bibitData.length} batch`;
       if (bibitData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada data bibit. Klik "Tambah Bibit Masuk".</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">Belum ada data bibit.</td></tr>';
         return;
       }
       tbody.innerHTML = bibitData.map(b => `
@@ -526,17 +637,20 @@
               ${(b.status || '').replace('_', ' ')}
             </span>
           </td>
+          ${isAdmin ? `
           <td class="px-4 py-3 text-center">
             <button onclick="deleteBibit('${b.id}')" class="text-rose-500 hover:text-rose-700 p-1" title="Hapus">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
             </button>
-          </td>
+          </td>` : ''}
         </tr>
       `).join('');
     }
 
     function renderTanam() {
       const grid = document.getElementById('tanamGrid');
+      const isAdmin = currentRole === 'admin';
+      const canEdit = currentRole === 'admin' || currentRole === 'relawan';
       const filter = document.getElementById('filterStatus').value;
       const list = filter === 'all' ? tanamData : tanamData.filter(x => x.status_terkini === filter);
 
@@ -568,14 +682,16 @@
             ${t.catatan ? `<p class="text-xs text-slate-600 mt-2 italic">"${t.catatan}"</p>` : ''}
             <p class="text-[11px] text-slate-400 mt-2">Pelapor: ${t.nama_pelapor || '-'} • ${new Date(t.created_at).toLocaleDateString('id-ID')}</p>
           </div>
+          ${canEdit ? `
           <div class="flex items-center justify-between pt-2 border-t border-slate-100">
             <button onclick='openUpdate(${JSON.stringify(t).replace(/'/g, "&#39;")})' class="text-xs font-medium text-emerald-700 hover:underline flex items-center gap-1">
               <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Update Rawat / Ukuran
             </button>
+            ${isAdmin ? `
             <button onclick="deleteTanam('${t.id}')" class="text-rose-400 hover:text-rose-600 p-1" title="Hapus">
               <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
+            </button>` : ''}
+          </div>` : ''}
         </div>
       `).join('');
       lucide.createIcons();
@@ -584,6 +700,7 @@
     // CRUD Operations
     async function submitBibit(e) {
       e.preventDefault();
+      if (currentRole !== 'admin') return alert('Hanya Admin yang bisa menambah stok bibit.');
       const btn = document.getElementById('btnSaveBibit');
       btn.disabled = true; btn.textContent = 'Menyimpan...';
       const payload = {
@@ -603,6 +720,7 @@
     }
 
     async function deleteBibit(id) {
+      if (currentRole !== 'admin') return alert('Hanya Admin yang bisa menghapus.');
       if (!confirm('Hapus batch bibit ini?')) return;
       const { error } = await db.from('hub_bibit').delete().eq('id', id);
       if (error) return alert('Gagal hapus: ' + error.message);
@@ -611,6 +729,7 @@
 
     async function submitTanam(e) {
       e.preventDefault();
+      if (!currentUser) return alert('Silakan login terlebih dahulu.');
       const btn = document.getElementById('btnSaveTanam');
       btn.disabled = true; btn.textContent = 'Mengirim...';
       const payload = {
@@ -645,6 +764,7 @@
 
     async function submitUpdate(e) {
       e.preventDefault();
+      if (!currentUser) return alert('Silakan login terlebih dahulu.');
       const id = document.getElementById('u_id').value;
       const btn = document.getElementById('btnSaveUpdate');
       btn.disabled = true; btn.textContent = 'Menyimpan...';
@@ -661,6 +781,7 @@
     }
 
     async function deleteTanam(id) {
+      if (currentRole !== 'admin') return alert('Hanya Admin yang bisa menghapus.');
       if (!confirm('Hapus laporan tanam ini?')) return;
       const { error } = await db.from('laporan_tanam').delete().eq('id', id);
       if (error) return alert('Gagal hapus: ' + error.message);
@@ -687,7 +808,6 @@
       window.open(`https://wa.me/?text=${text}`, '_blank');
     }
 
-    // UI Helpers
     function switchTab(name) {
       ['ringkasan', 'bibit', 'tanam'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== name);
