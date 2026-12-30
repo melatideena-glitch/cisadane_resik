@@ -279,7 +279,6 @@
         <button onclick="closeModal('modalTanam')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form onsubmit="submitTanam(event)" class="space-y-3">
-        <!-- Pilihan Batch Bibit untuk Potong Stok Otomatis -->
         <div class="bg-amber-50 p-3 rounded-lg border border-amber-200">
           <label class="block text-xs font-semibold text-amber-900 mb-1">Ambil dari Stok Hub Bibit (Potong Otomatis)</label>
           <select id="t_batch" onchange="onBatchSelect()" class="w-full border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
@@ -399,6 +398,22 @@
     </div>
   </div>
 
+  <!-- MODAL: RIWAYAT PERTUMBUHAN / LOG PEMELIHARAAN -->
+  <div id="modalLog" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl my-8">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="history" class="w-5 h-5 text-emerald-600"></i> Riwayat Pertumbuhan & Pemeliharaan
+        </h3>
+        <button onclick="closeModal('modalLog')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="logHeaderTitle" class="text-sm font-medium text-emerald-800 bg-emerald-50 px-3 py-2 rounded-lg mb-4"></p>
+      <div id="logListContainer" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+        <p class="text-xs text-slate-400 text-center py-6">Memuat riwayat...</p>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SUPABASE_URL = "https://wqwygxlkhqzrhtcqakro.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_MdC6x80c2C46hOsPPKnpvw_ZFhPuaiC";
@@ -408,6 +423,7 @@
     let currentRole = null;
     let bibitData = [];
     let tanamData = [];
+    let logData = [];
     let map, markersLayer, statusChart;
 
     document.addEventListener('DOMContentLoaded', async () => {
@@ -595,14 +611,16 @@
 
     async function loadAllData() {
       try {
-        const [resBibit, resTanam] = await Promise.all([
+        const [resBibit, resTanam, resLog] = await Promise.all([
           db.from('hub_bibit').select('*').order('created_at', { ascending: false }),
-          db.from('laporan_tanam').select('*').order('created_at', { ascending: false })
+          db.from('laporan_tanam').select('*').order('created_at', { ascending: false }),
+          db.from('log_pemeliharaan').select('*').order('created_at', { ascending: false })
         ]);
         if (resBibit.error) throw resBibit.error;
         if (resTanam.error) throw resTanam.error;
         bibitData = resBibit.data || [];
         tanamData = resTanam.data || [];
+        logData = resLog.error ? [] : (resLog.data || []);
         setConnectionStatus(true, 'Online (Supabase)');
         renderAll();
       } catch (err) {
@@ -739,7 +757,9 @@
         mati_hilang: '<span class="text-[11px] bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full font-medium">Mati / Hilang</span>'
       };
 
-      grid.innerHTML = list.map(t => `
+      grid.innerHTML = list.map(t => {
+        const itemLogs = logData.filter(l => String(l.laporan_id) === String(t.id));
+        return `
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
           ${t.foto_url ? `<a href="${t.foto_url}" target="_blank" title="Lihat foto ukuran penuh"><img src="${t.foto_url}" alt="${t.jenis_pohon}" class="w-full h-44 object-cover bg-slate-100" /></a>` : ''}
           <div class="p-4 flex-1 flex flex-col justify-between gap-3">
@@ -758,20 +778,77 @@
               ${t.catatan ? `<p class="text-xs text-slate-600 mt-2 italic">"${t.catatan}"</p>` : ''}
               <p class="text-[11px] text-slate-400 mt-2">Pelapor: ${t.nama_pelapor || '-'} • ${new Date(t.created_at).toLocaleDateString('id-ID')}</p>
             </div>
-            ${canEdit ? `
-            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-              <button onclick='openUpdate(${JSON.stringify(t).replace(/'/g, "&#39;")})' class="text-xs font-medium text-emerald-700 hover:underline flex items-center gap-1">
-                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Update Rawat / Ukuran
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+              <button onclick='openLogModal(${JSON.stringify(t).replace(/'/g, "&#39;")})' class="text-xs font-medium text-slate-600 hover:text-emerald-700 flex items-center gap-1">
+                <i data-lucide="history" class="w-3.5 h-3.5"></i> Riwayat (${itemLogs.length + 1})
               </button>
-              ${isAdmin ? `
-              <button onclick="deleteTanam('${t.id}')" class="text-rose-400 hover:text-rose-600 p-1" title="Hapus">
-                <i data-lucide="trash-2" class="w-4 h-4"></i>
-              </button>` : ''}
-            </div>` : ''}
+              <div class="flex items-center gap-2">
+                ${canEdit ? `
+                <button onclick='openUpdate(${JSON.stringify(t).replace(/'/g, "&#39;")})' class="text-xs font-medium text-emerald-700 hover:underline flex items-center gap-1">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Update
+                </button>` : ''}
+                ${isAdmin ? `
+                <button onclick="deleteTanam('${t.id}')" class="text-rose-400 hover:text-rose-600 p-1" title="Hapus">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>` : ''}
+              </div>
+            </div>
           </div>
+        </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    // =========================================================
+    // RIWAYAT PERTUMBUHAN / LOG PEMELIHARAAN
+    // =========================================================
+    function openLogModal(item) {
+      document.getElementById('logHeaderTitle').textContent =
+        `${item.jenis_pohon} (${item.jumlah_ditanam} pohon) — ${item.nama_event || 'Penanaman Relawan'}`;
+
+      const entries = [];
+      const extraLogs = logData.filter(l => String(l.laporan_id) === String(item.id));
+      extraLogs.forEach(l => entries.push({
+        label: 'Update Pemeliharaan',
+        tinggi: l.tinggi_cm ?? 0,
+        tajuk: l.lebar_tajuk_cm ?? 0,
+        status: l.status_terkini,
+        catatan: l.catatan,
+        foto: l.foto_url,
+        oleh: l.dicatat_oleh || 'Relawan/Admin',
+        tanggal: l.created_at
+      }));
+
+      entries.push({
+        label: 'Data Tanam Awal',
+        tinggi: item.tinggi_cm ?? 0,
+        tajuk: item.lebar_tajuk_cm ?? 0,
+        status: item.status_terkini,
+        catatan: item.catatan,
+        foto: item.foto_url,
+        oleh: item.nama_pelapor || 'Relawan',
+        tanggal: item.created_at
+      });
+
+      const container = document.getElementById('logListContainer');
+      container.innerHTML = entries.map(e => `
+        <div class="border border-slate-200 rounded-xl p-3 bg-slate-50/70 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-emerald-700">${e.label}</span>
+            <span class="text-slate-400">${new Date(e.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-xs bg-white p-2 rounded-lg border border-slate-100">
+            <div><span class="text-slate-400 block">Tinggi</span><strong>${e.tinggi} cm</strong></div>
+            <div><span class="text-slate-400 block">Tajuk</span><strong>${e.tajuk} cm</strong></div>
+            <div><span class="text-slate-400 block">Status</span><strong class="capitalize">${(e.status || '').replace('_', ' ')}</strong></div>
+          </div>
+          ${e.catatan ? `<p class="text-xs text-slate-600 italic">"${e.catatan}"</p>` : ''}
+          ${e.foto ? `<a href="${e.foto}" target="_blank"><img src="${e.foto}" alt="Foto log" class="w-full h-32 object-cover rounded-lg border border-slate-200" /></a>` : ''}
+          <p class="text-[11px] text-slate-400">Oleh: ${e.oleh}</p>
         </div>
       `).join('');
-      lucide.createIcons();
+
+      openModal('modalLog');
     }
 
     // =========================================================
@@ -899,7 +976,7 @@
       document.getElementById('u_tinggi').value = item.tinggi_cm || 0;
       document.getElementById('u_tajuk').value = item.lebar_tajuk_cm || 0;
       document.getElementById('u_status').value = item.status_terkini || 'tumbuh_sehat';
-      document.getElementById('u_catatan').value = item.catatan || '';
+      document.getElementById('u_catatan').value = '';
       document.getElementById('u_foto').value = '';
       openModal('modalUpdate');
     }
@@ -911,18 +988,37 @@
       const btn = document.getElementById('btnSaveUpdate');
       btn.disabled = true; btn.textContent = 'Menyimpan...';
       try {
+        const tinggiBaru = Number(document.getElementById('u_tinggi').value) || 0;
+        const tajukBaru = Number(document.getElementById('u_tajuk').value) || 0;
+        const statusBaru = document.getElementById('u_status').value;
+        const catatanBaru = document.getElementById('u_catatan').value.trim();
+
         const newFotoUrl = await uploadFotoPohon('u_foto');
         const finalFotoUrl = newFotoUrl || document.getElementById('u_existing_foto').value || null;
-        const { error } = await db.from('laporan_tanam').update({
-          tinggi_cm: Number(document.getElementById('u_tinggi').value) || 0,
-          lebar_tajuk_cm: Number(document.getElementById('u_tajuk').value) || 0,
-          status_terkini: document.getElementById('u_status').value,
-          catatan: document.getElementById('u_catatan').value.trim(),
+
+        const { error: updErr } = await db.from('laporan_tanam').update({
+          tinggi_cm: tinggiBaru,
+          lebar_tajuk_cm: tajukBaru,
+          status_terkini: statusBaru,
+          catatan: catatanBaru,
           foto_url: finalFotoUrl
         }).eq('id', id);
-        if (error) throw error;
+        if (updErr) throw updErr;
+
+        // Catat ke riwayat pertumbuhan / log pemeliharaan
+        const { error: logErr } = await db.from('log_pemeliharaan').insert([{
+          laporan_id: id,
+          tinggi_cm: tinggiBaru,
+          lebar_tajuk_cm: tajukBaru,
+          status_terkini: statusBaru,
+          catatan: catatanBaru,
+          foto_url: newFotoUrl || null,
+          dicatat_oleh: currentUser.email || currentRole || 'Relawan'
+        }]);
+        if (logErr) throw logErr;
+
         closeModal('modalUpdate');
-        loadAllData();
+        await loadAllData();
       } catch (err) {
         alert('Gagal update: ' + err.message);
       } finally {
