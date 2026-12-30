@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cisadane Resik — Dashboard Hub Bibit & Laporan Tanam</title>
   <link rel="icon" type="image/jpeg" href="logo.JPG" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#047857" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS v2 -->
@@ -1159,6 +1161,12 @@
       const el = document.getElementById(id);
       el.classList.add('hidden');
       el.classList.remove('flex');
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
     }
   </script>
 </body>
