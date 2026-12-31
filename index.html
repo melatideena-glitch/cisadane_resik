@@ -22,6 +22,7 @@
   <style>
     body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
     #map { height: 340px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+    @media (min-width: 1024px) { #map { height: 400px; } }
     .tab-active { border-bottom: 3px solid #059669; color: #059669; font-weight: 600; }
   </style>
 </head>
@@ -168,17 +169,19 @@
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 class="font-semibold text-sm text-slate-700 flex items-center gap-2">
               <i data-lucide="map" class="w-4 h-4 text-emerald-600"></i> Peta Sebaran Titik Tanam (Cisadane)
             </h2>
-            <div class="flex gap-2 text-[11px]">
+            <div class="flex flex-wrap items-center gap-3 text-[11px]">
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Sehat</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Butuh Rawat</span>
               <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Mati/Hilang</span>
             </div>
           </div>
-          <div id="map"></div>
+          <div class="border border-slate-200/80 rounded-xl overflow-hidden shadow-inner">
+            <div id="map"></div>
+          </div>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col">
           <h2 class="font-semibold text-sm text-slate-700 mb-3 flex items-center gap-2">
@@ -653,9 +656,14 @@
 
     function initMap() {
       map = L.map('map').setView([-6.1783, 106.6319], 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
+      });
+      const satelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: '&copy; Esri World Imagery'
+      });
+      osm.addTo(map);
+      L.control.layers({ 'Peta Jalan': osm, 'Satelit': satelit }, null, { position: 'topright' }).addTo(map);
       markersLayer = L.layerGroup().addTo(map);
     }
 
@@ -950,17 +958,23 @@
         const lng = parseFloat(item.longitude);
         if (!isNaN(lat) && !isNaN(lng)) {
           const color = colorMap[item.status_terkini] || '#10b981';
+          const jml = Number(item.jumlah_ditanam) || 0;
+          const estKg = item.status_terkini === 'tumbuh_sehat' ? jml * estimateTreeCarbonKgPerYear(item.jenis_pohon) : 0;
           const fotoHtml = item.foto_url
             ? `<img src="${item.foto_url}" alt="Foto pohon" class="w-full h-28 object-cover rounded mt-1.5 border border-slate-200" />`
             : '';
+          const gmapsUrl = `https://www.google.com/maps?q=${lat},${lng}`;
           const marker = L.circleMarker([lat, lng], {
-            radius: 9, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9
+            radius: 10, fillColor: color, color: '#ffffff', weight: 2.5, opacity: 1, fillOpacity: 0.92
           }).bindPopup(`
-            <div class="text-xs space-y-1 min-w-[160px]">
-              <div class="font-bold text-slate-800">${item.jenis_pohon} (${item.jumlah_ditanam} pohon)</div>
+            <div class="text-xs space-y-1 min-w-[175px]">
+              <div class="font-bold text-slate-800">${item.jenis_pohon} (${jml} pohon)</div>
               <div class="text-slate-600">${item.nama_event || 'Penanaman Relawan'}</div>
               <div>Tinggi: <b>${item.tinggi_cm || 0} cm</b> | Tajuk: <b>${item.lebar_tajuk_cm || 0} cm</b></div>
+              ${estKg > 0 ? `<div class="text-emerald-700 font-medium">Karbon: ~${estKg} kg CO₂/thn</div>` : ''}
+              <div class="font-mono text-[10px] text-slate-500">GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>
               <div>Pelapor: ${item.nama_pelapor || '-'}</div>
+              <a href="${gmapsUrl}" target="_blank" class="inline-block mt-1 text-emerald-700 font-semibold underline">Buka di Google Maps &rarr;</a>
               ${fotoHtml}
             </div>
           `);
@@ -1048,6 +1062,16 @@
           ? `<span class="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-medium">~${estKg} kg CO₂/thn</span>`
           : '';
 
+        const lat = parseFloat(t.latitude);
+        const lng = parseFloat(t.longitude);
+        const hasGPS = !isNaN(lat) && !isNaN(lng);
+        const gpsHtml = hasGPS
+          ? `<div class="mt-2 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-[11px]">
+               <span class="font-mono text-slate-600 truncate">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
+               <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" class="text-emerald-700 hover:underline font-semibold shrink-0">Maps &rarr;</a>
+             </div>`
+          : `<p class="text-[11px] text-slate-400 mt-2">Koordinat GPS: belum dicatat</p>`;
+
         return `
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
           ${t.foto_url ? `<a href="${t.foto_url}" target="_blank" title="Lihat foto ukuran penuh"><img src="${t.foto_url}" alt="${t.jenis_pohon}" class="w-full h-44 object-cover bg-slate-100" /></a>` : ''}
@@ -1067,6 +1091,7 @@
                 <div><span class="text-slate-400 block">Tinggi Pohon</span><strong class="text-slate-700">${t.tinggi_cm || 0} cm</strong></div>
                 <div><span class="text-slate-400 block">Lebar Tajuk</span><strong class="text-slate-700">${t.lebar_tajuk_cm || 0} cm</strong></div>
               </div>
+              ${gpsHtml}
               ${t.catatan ? `<p class="text-xs text-slate-600 mt-2 italic">"${t.catatan}"</p>` : ''}
               <p class="text-[11px] text-slate-400 mt-2">Pelapor: ${t.nama_pelapor || '-'} • ${new Date(t.created_at).toLocaleDateString('id-ID')}</p>
             </div>
@@ -1097,8 +1122,12 @@
     function openLogModal(item) {
       const jml = Number(item.jumlah_ditanam) || 0;
       const perTreeKg = estimateTreeCarbonKgPerYear(item.jenis_pohon);
+      const lat = parseFloat(item.latitude);
+      const lng = parseFloat(item.longitude);
+      const gpsText = (!isNaN(lat) && !isNaN(lng)) ? ` • GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}` : '';
+
       document.getElementById('logHeaderTitle').textContent =
-        `${item.jenis_pohon} (${jml} pohon) — ${item.nama_event || 'Penanaman Relawan'}`;
+        `${item.jenis_pohon} (${jml} pohon) — ${item.nama_event || 'Penanaman Relawan'}${gpsText}`;
 
       const entries = [];
       const extraLogs = logData.filter(l => String(l.laporan_id) === String(item.id));
