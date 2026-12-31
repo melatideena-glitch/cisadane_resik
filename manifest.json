@@ -3,12 +3,18 @@
   "short_name": "Cisadane Resik",
   "description": "Hub Bibit & Monitoring Tanam Pohon Yayasan Cisadane Resik",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#047857",
   "theme_color": "#047857",
   "icons": [
     {
-      "src": "logo.JPG",
+      "src": "./logo.JPG",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "./logo.JPG",
       "sizes": "512x512",
       "type": "image/jpeg"
     }
