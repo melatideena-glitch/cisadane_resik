@@ -1042,6 +1042,12 @@
 
       grid.innerHTML = list.map(t => {
         const itemLogs = logData.filter(l => String(l.laporan_id) === String(t.id));
+        const jml = Number(t.jumlah_ditanam) || 0;
+        const estKg = t.status_terkini === 'tumbuh_sehat' ? jml * estimateTreeCarbonKgPerYear(t.jenis_pohon) : 0;
+        const karbonBadge = estKg > 0
+          ? `<span class="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full font-medium">~${estKg} kg CO₂/thn</span>`
+          : '';
+
         return `
         <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
           ${t.foto_url ? `<a href="${t.foto_url}" target="_blank" title="Lihat foto ukuran penuh"><img src="${t.foto_url}" alt="${t.jenis_pohon}" class="w-full h-44 object-cover bg-slate-100" /></a>` : ''}
@@ -1052,7 +1058,10 @@
                   <h3 class="font-bold text-slate-800">${t.jenis_pohon}</h3>
                   <p class="text-xs text-slate-500">${t.nama_event || 'Penanaman Relawan'} • ${t.jumlah_ditanam} pohon</p>
                 </div>
-                ${badge[t.status_terkini] || ''}
+                <div class="flex flex-col items-end gap-1">
+                  ${badge[t.status_terkini] || ''}
+                  ${karbonBadge}
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-2 mt-3 bg-slate-50 p-2.5 rounded-lg text-xs">
                 <div><span class="text-slate-400 block">Tinggi Pohon</span><strong class="text-slate-700">${t.tinggi_cm || 0} cm</strong></div>
@@ -1086,8 +1095,10 @@
     // RIWAYAT PERTUMBUHAN / LOG PEMELIHARAAN
     // =========================================================
     function openLogModal(item) {
+      const jml = Number(item.jumlah_ditanam) || 0;
+      const perTreeKg = estimateTreeCarbonKgPerYear(item.jenis_pohon);
       document.getElementById('logHeaderTitle').textContent =
-        `${item.jenis_pohon} (${item.jumlah_ditanam} pohon) — ${item.nama_event || 'Penanaman Relawan'}`;
+        `${item.jenis_pohon} (${jml} pohon) — ${item.nama_event || 'Penanaman Relawan'}`;
 
       const entries = [];
       const extraLogs = logData.filter(l => String(l.laporan_id) === String(item.id));
@@ -1096,6 +1107,7 @@
         tinggi: l.tinggi_cm ?? 0,
         tajuk: l.lebar_tajuk_cm ?? 0,
         status: l.status_terkini,
+        estKg: l.status_terkini === 'tumbuh_sehat' ? jml * perTreeKg : 0,
         catatan: l.catatan,
         foto: l.foto_url,
         oleh: l.dicatat_oleh || 'Relawan/Admin',
@@ -1107,6 +1119,7 @@
         tinggi: item.tinggi_cm ?? 0,
         tajuk: item.lebar_tajuk_cm ?? 0,
         status: item.status_terkini,
+        estKg: item.status_terkini === 'tumbuh_sehat' ? jml * perTreeKg : 0,
         catatan: item.catatan,
         foto: item.foto_url,
         oleh: item.nama_pelapor || 'Relawan',
@@ -1125,6 +1138,7 @@
             <div><span class="text-slate-400 block">Tajuk</span><strong>${e.tajuk} cm</strong></div>
             <div><span class="text-slate-400 block">Status</span><strong class="capitalize">${(e.status || '').replace('_', ' ')}</strong></div>
           </div>
+          <p class="text-[11px] text-emerald-800 font-medium">Estimasi serapan: ~${e.estKg} kg CO₂/thn</p>
           ${e.catatan ? `<p class="text-xs text-slate-600 italic">"${e.catatan}"</p>` : ''}
           ${e.foto ? `<a href="${e.foto}" target="_blank"><img src="${e.foto}" alt="Foto log" class="w-full h-32 object-cover rounded-lg border border-slate-200" /></a>` : ''}
           <p class="text-[11px] text-slate-400">Oleh: ${e.oleh}</p>
