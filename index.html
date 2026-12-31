@@ -120,8 +120,8 @@
     </div>
 
     <!-- Filter Peta & Pencarian Cepat -->
-    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-      <div class="relative">
+    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm mb-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+      <div class="sm:col-span-2 lg:col-span-1">
         <input type="text" id="searchQuery" oninput="onFilterChange()" placeholder="Cari pohon, kegiatan, pelapor..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:border-emerald-500" />
       </div>
       <div>
@@ -132,6 +132,28 @@
       <div>
         <select id="filterEvent" onchange="onFilterChange()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
           <option value="all">Semua Kegiatan</option>
+        </select>
+      </div>
+      <div>
+        <select id="filterTahun" onchange="onFilterChange()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="all">Semua Tahun</option>
+        </select>
+      </div>
+      <div>
+        <select id="filterBulan" onchange="onFilterChange()" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+          <option value="all">Semua Bulan</option>
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
         </select>
       </div>
       <div class="flex items-center justify-between gap-2">
@@ -615,13 +637,19 @@
         ].map(escapeCSV).join(','));
       });
 
+      const tahun = document.getElementById('filterTahun')?.value || 'all';
+      const bulan = document.getElementById('filterBulan')?.value || 'all';
+      let periodSuffix = new Date().toISOString().slice(0, 10);
+      if (tahun !== 'all' && bulan !== 'all') periodSuffix = `${tahun}-${bulan}`;
+      else if (tahun !== 'all') periodSuffix = `${tahun}`;
+      else if (bulan !== 'all') periodSuffix = `Bulan_${bulan}`;
+
       const csvContent = '\uFEFF' + lines.join('\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const stamp = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `Laporan_Donatur_Cisadane_Resik_${stamp}.csv`;
+      a.download = `Laporan_Donatur_Cisadane_Resik_${periodSuffix}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -747,34 +775,57 @@
     }
 
     // =========================================================
-    // FILTER PETA & PENCARIAN CEPAT
+    // FILTER PETA, PERIODE (BULAN/TAHUN) & PENCARIAN CEPAT
     // =========================================================
     function populateFilterOptions() {
       const jenisSel = document.getElementById('filterJenis');
       const eventSel = document.getElementById('filterEvent');
+      const tahunSel = document.getElementById('filterTahun');
       const prevJenis = jenisSel.value;
       const prevEvent = eventSel.value;
+      const prevTahun = tahunSel.value;
 
       const jenisList = [...new Set(tanamData.map(x => (x.jenis_pohon || '').trim()).filter(Boolean))].sort();
       const eventList = [...new Set(tanamData.map(x => (x.nama_event || '').trim()).filter(Boolean))].sort();
+      const tahunList = [...new Set(tanamData.map(x => {
+        if (!x.created_at) return '';
+        const d = new Date(x.created_at);
+        return isNaN(d.getTime()) ? '' : String(d.getFullYear());
+      }).filter(Boolean))].sort().reverse();
 
       jenisSel.innerHTML = '<option value="all">Semua Jenis Pohon</option>' +
         jenisList.map(j => `<option value="${j.replace(/"/g, '&quot;')}">${j}</option>`).join('');
       eventSel.innerHTML = '<option value="all">Semua Kegiatan</option>' +
         eventList.map(ev => `<option value="${ev.replace(/"/g, '&quot;')}">${ev}</option>`).join('');
+      tahunSel.innerHTML = '<option value="all">Semua Tahun</option>' +
+        tahunList.map(th => `<option value="${th}">${th}</option>`).join('');
 
       if (jenisList.includes(prevJenis)) jenisSel.value = prevJenis;
       if (eventList.includes(prevEvent)) eventSel.value = prevEvent;
+      if (tahunList.includes(prevTahun)) tahunSel.value = prevTahun;
     }
 
     function getFilteredTanam() {
       const q = (document.getElementById('searchQuery')?.value || '').trim().toLowerCase();
       const jenis = document.getElementById('filterJenis')?.value || 'all';
       const ev = document.getElementById('filterEvent')?.value || 'all';
+      const tahun = document.getElementById('filterTahun')?.value || 'all';
+      const bulan = document.getElementById('filterBulan')?.value || 'all';
 
       return tanamData.filter(item => {
         if (jenis !== 'all' && (item.jenis_pohon || '').trim() !== jenis) return false;
         if (ev !== 'all' && (item.nama_event || '').trim() !== ev) return false;
+
+        if (tahun !== 'all' || bulan !== 'all') {
+          if (!item.created_at) return false;
+          const d = new Date(item.created_at);
+          if (isNaN(d.getTime())) return false;
+          const itemYear = String(d.getFullYear());
+          const itemMonth = String(d.getMonth() + 1).padStart(2, '0');
+          if (tahun !== 'all' && itemYear !== tahun) return false;
+          if (bulan !== 'all' && itemMonth !== bulan) return false;
+        }
+
         if (q) {
           const hay = [
             item.jenis_pohon,
@@ -799,6 +850,8 @@
       document.getElementById('searchQuery').value = '';
       document.getElementById('filterJenis').value = 'all';
       document.getElementById('filterEvent').value = 'all';
+      document.getElementById('filterTahun').value = 'all';
+      document.getElementById('filterBulan').value = 'all';
       onFilterChange();
     }
 
