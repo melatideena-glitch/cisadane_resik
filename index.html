@@ -73,6 +73,27 @@
   <!-- Main Content -->
   <main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
 
+    <!-- Banner Instruksi Pasang / Install Otomatis -->
+    <div id="installGuideBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+      <div class="flex items-start gap-3">
+        <img src="logo.JPG" alt="Ikon Cisadane Resik" class="w-10 h-10 rounded-lg object-contain bg-white p-0.5 border border-emerald-200 shrink-0 mt-0.5" />
+        <div>
+          <p class="text-xs font-bold text-emerald-900">Pasang Aplikasi Cisadane Resik ke Layar Utama</p>
+          <p id="installGuideText" class="text-xs text-emerald-800 mt-0.5">
+            Ketuk menu browser lalu pilih <strong>Add to Home Screen</strong> / <strong>Install app</strong> agar mudah dibuka di lapangan.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+        <button id="btnNativeInstall" onclick="triggerNativeInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+          Install Sekarang
+        </button>
+        <button onclick="dismissInstallGuide()" class="text-xs text-emerald-700 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg font-medium transition">
+          Tutup
+        </button>
+      </div>
+    </div>
+
     <!-- Quick Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <div class="flex flex-wrap gap-2 items-center">
@@ -450,12 +471,63 @@
     let tanamData = [];
     let logData = [];
     let map, markersLayer, statusChart;
+    let deferredInstallPrompt = null;
 
     document.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
+      initInstallGuide();
       initMap();
       await checkSession();
       await loadAllData();
+    });
+
+    // =========================================================
+    // INSTRUKSI DOWNLOAD / INSTALL OTOMATIS (PWA)
+    // =========================================================
+    function isStandaloneMode() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function initInstallGuide() {
+      if (isStandaloneMode() || sessionStorage.getItem('hideInstallGuide') === '1') return;
+
+      const banner = document.getElementById('installGuideBanner');
+      const textEl = document.getElementById('installGuideText');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+
+      if (isIOS) {
+        textEl.innerHTML = 'Di iPad/iPhone: ketuk ikon <strong>Share</strong> (kotak panah ke atas) di browser, lalu pilih <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.';
+      } else {
+        textEl.innerHTML = 'Ketuk <strong>Install Sekarang</strong> atau buka menu browser (<strong>&#8942;</strong>) lalu pilih <strong>Install app</strong> / <strong>Add to Home screen</strong>.';
+      }
+
+      banner.classList.remove('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isStandaloneMode() && sessionStorage.getItem('hideInstallGuide') !== '1') {
+        document.getElementById('installGuideBanner').classList.remove('hidden');
+        document.getElementById('btnNativeInstall').classList.remove('hidden');
+      }
+    });
+
+    async function triggerNativeInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      dismissInstallGuide();
+    }
+
+    function dismissInstallGuide() {
+      sessionStorage.setItem('hideInstallGuide', '1');
+      document.getElementById('installGuideBanner').classList.add('hidden');
+    }
+
+    window.addEventListener('appinstalled', () => {
+      dismissInstallGuide();
     });
 
     function initMap() {
