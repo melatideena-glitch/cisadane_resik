@@ -138,7 +138,7 @@
 
     <!-- TAB 1: RINGKASAN & PETA -->
     <section id="view-ringkasan" class="space-y-6">
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs text-slate-500 font-medium">Stok Bibit di Hub</p>
           <p id="kpiStok" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
@@ -158,6 +158,11 @@
           <p class="text-xs text-slate-500 font-medium">Rata-rata Tinggi / Tajuk</p>
           <p id="kpiUkuran" class="text-xl font-bold text-amber-700 mt-1">0 / 0 cm</p>
           <p class="text-[11px] text-slate-400 mt-1">Pohon hidup terpantau</p>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-white p-4 rounded-xl border border-emerald-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Estimasi Serapan CO₂</p>
+          <p id="kpiKarbon" class="text-xl font-bold text-emerald-800 mt-1">0 kg/thn</p>
+          <p class="text-[11px] text-slate-400 mt-1">Pohon tumbuh sehat (est.)</p>
         </div>
       </div>
 
@@ -181,6 +186,63 @@
           </h2>
           <div class="flex-1 flex items-center justify-center relative min-h-[240px]">
             <canvas id="statusChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kalkulator Simulasi Estimasi Serapan Karbon -->
+      <div class="bg-white p-4 sm:p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="font-semibold text-sm sm:text-base text-slate-800 flex items-center gap-2">
+              <i data-lucide="leaf" class="w-4 h-4 text-emerald-600"></i> Kalkulator Estimasi Serapan Karbon (CO₂)
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Simulasi potensi serapan CO₂ berdasarkan jumlah pohon & tipe tanaman (estimasi rata-rata saat tumbuh optimal).
+            </p>
+          </div>
+          <button type="button" onclick="shareCarbonSimWA()" class="self-start sm:self-auto text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Bagikan Simulasi WA
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <div class="space-y-3">
+            <div>
+              <div class="flex items-center justify-between text-xs font-medium text-slate-600 mb-1">
+                <label for="calcJumlah">Jumlah Pohon</label>
+                <span id="calcJumlahLabel" class="font-bold text-emerald-700">100 pohon</span>
+              </div>
+              <input type="range" id="calcJumlah" min="1" max="1000" value="100" oninput="syncCalcFromSlider()" class="w-full accent-emerald-600" />
+              <input type="number" id="calcJumlahInput" min="1" max="100000" value="100" oninput="syncCalcFromInput()" class="mt-2 w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label for="calcTipe" class="block text-xs font-medium text-slate-600 mb-1">Tipe / Kelompok Pohon</label>
+              <select id="calcTipe" onchange="calculateCarbonSim()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                <option value="22">Campuran Umum (~22 kg CO₂/thn)</option>
+                <option value="28">Pohon Peneduh / Besar (~28 kg CO₂/thn)</option>
+                <option value="18">Bambu / Penahan Erosi (~18 kg CO₂/thn)</option>
+                <option value="16">Buah / Pakan / Estetika (~16 kg CO₂/thn)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-medium text-emerald-800">Serapan ±1 Tahun</p>
+              <p id="sim1Tahun" class="text-xl font-bold text-emerald-900 mt-1">0 kg</p>
+              <p id="sim1TahunTon" class="text-[11px] text-emerald-700 mt-0.5">0 ton CO₂</p>
+            </div>
+            <div class="bg-teal-50/80 border border-teal-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-medium text-teal-800">Serapan ±5 Tahun</p>
+              <p id="sim5Tahun" class="text-xl font-bold text-teal-900 mt-1">0 kg</p>
+              <p id="sim5TahunTon" class="text-[11px] text-teal-700 mt-0.5">0 ton CO₂</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <p class="text-[11px] font-medium text-slate-600">Setara Jarak Mobil (1 Thn)</p>
+              <p id="simJarakMobil" class="text-lg font-bold text-slate-800 mt-1">~0 km</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Estimasi kasar (~0,25 kg/km)</p>
+            </div>
           </div>
         </div>
       </div>
@@ -478,10 +540,67 @@
     document.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
       initInstallGuide();
+      calculateCarbonSim();
       initMap();
       await checkSession();
       await loadAllData();
     });
+
+    // =========================================================
+    // ESTIMASI SERAPAN KARBON (CO2) & KALKULATOR SIMULASI
+    // =========================================================
+    function estimateTreeCarbonKgPerYear(jenisPohon = '') {
+      const name = (jenisPohon || '').toLowerCase();
+      if (name.includes('bambu') || name.includes('erosi')) return 18;
+      if (name.includes('trembesi') || name.includes('ketapang') || name.includes('mahoni') || name.includes('peneduh')) return 28;
+      if (name.includes('mangga') || name.includes('alpukat') || name.includes('jambu') || name.includes('buah')) return 16;
+      return 22;
+    }
+
+    function formatCarbonKg(kg) {
+      if (kg >= 1000) {
+        return `${(kg / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ton/thn`;
+      }
+      return `${Math.round(kg).toLocaleString('id-ID')} kg/thn`;
+    }
+
+    function syncCalcFromSlider() {
+      const val = Number(document.getElementById('calcJumlah').value) || 1;
+      document.getElementById('calcJumlahInput').value = val;
+      calculateCarbonSim();
+    }
+
+    function syncCalcFromInput() {
+      let val = Number(document.getElementById('calcJumlahInput').value) || 1;
+      if (val < 1) val = 1;
+      document.getElementById('calcJumlah').value = Math.min(val, 1000);
+      calculateCarbonSim();
+    }
+
+    function calculateCarbonSim() {
+      const jumlah = Math.max(1, Number(document.getElementById('calcJumlahInput')?.value) || 1);
+      const kgPerTree = Number(document.getElementById('calcTipe')?.value) || 22;
+      const total1Thn = jumlah * kgPerTree;
+      const total5Thn = total1Thn * 5;
+      const jarakKm = Math.round(total1Thn / 0.25);
+
+      document.getElementById('calcJumlahLabel').textContent = `${jumlah.toLocaleString('id-ID')} pohon`;
+      document.getElementById('sim1Tahun').textContent = `${Math.round(total1Thn).toLocaleString('id-ID')} kg CO₂`;
+      document.getElementById('sim1TahunTon').textContent = `${(total1Thn / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ton CO₂`;
+      document.getElementById('sim5Tahun').textContent = `${Math.round(total5Thn).toLocaleString('id-ID')} kg CO₂`;
+      document.getElementById('sim5TahunTon').textContent = `${(total5Thn / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} ton CO₂`;
+      document.getElementById('simJarakMobil').textContent = `~${jarakKm.toLocaleString('id-ID')} km`;
+    }
+
+    function shareCarbonSimWA() {
+      const jumlah = Math.max(1, Number(document.getElementById('calcJumlahInput')?.value) || 1);
+      const kgPerTree = Number(document.getElementById('calcTipe')?.value) || 22;
+      const tipeText = document.getElementById('calcTipe')?.selectedOptions?.[0]?.text || '';
+      const total1Thn = jumlah * kgPerTree;
+      const total5Thn = total1Thn * 5;
+      const text = `*Simulasi Serapan Karbon — Cisadane Resik*%0A• Jumlah: ${jumlah.toLocaleString('id-ID')} pohon (${tipeText})%0A• Estimasi ±1 Tahun: ${Math.round(total1Thn).toLocaleString('id-ID')} kg CO₂%0A• Estimasi ±5 Tahun: ${Math.round(total5Thn).toLocaleString('id-ID')} kg CO₂`;
+      window.open(`https://wa.me/?text=${text}`, '_blank');
+    }
 
     // =========================================================
     // INSTRUKSI DOWNLOAD / INSTALL OTOMATIS (PWA)
@@ -808,11 +927,17 @@
       const avgTinggi = hidup.length ? (hidup.reduce((s, x) => s + (Number(x.tinggi_cm) || 0), 0) / hidup.length).toFixed(0) : 0;
       const avgTajuk = hidup.length ? (hidup.reduce((s, x) => s + (Number(x.lebar_tajuk_cm) || 0), 0) / hidup.length).toFixed(0) : 0;
 
+      const karbonKgPerThn = sehatItems.reduce((sum, item) => {
+        const jml = Number(item.jumlah_ditanam) || 0;
+        return sum + (jml * estimateTreeCarbonKgPerYear(item.jenis_pohon));
+      }, 0);
+
       document.getElementById('kpiStok').textContent = totalStok.toLocaleString('id-ID');
       document.getElementById('kpiDitanam').textContent = totalDitanam.toLocaleString('id-ID');
       document.getElementById('kpiTitik').textContent = `Dari ${tanamData.length} titik laporan`;
       document.getElementById('kpiSurvival').textContent = `${survival}%`;
       document.getElementById('kpiUkuran').textContent = `${avgTinggi} / ${avgTajuk} cm`;
+      document.getElementById('kpiKarbon').textContent = formatCarbonKg(karbonKgPerThn);
     }
 
     function renderMap(list = tanamData) {
@@ -1207,7 +1332,8 @@
       const ditanam = document.getElementById('kpiDitanam').textContent;
       const survival = document.getElementById('kpiSurvival').textContent;
       const ukuran = document.getElementById('kpiUkuran').textContent;
-      const text = `*Laporan Yayasan Cisadane Resik*%0A• Stok Bibit di Hub: ${stok}%0A• Total Pohon Ditanam: ${ditanam}%0A• Survival Rate: ${survival}%0A• Rata-rata Tinggi / Tajuk: ${ukuran}`;
+      const karbon = document.getElementById('kpiKarbon').textContent;
+      const text = `*Laporan Yayasan Cisadane Resik*%0A• Stok Bibit di Hub: ${stok}%0A• Total Pohon Ditanam: ${ditanam}%0A• Survival Rate: ${survival}%0A• Rata-rata Tinggi / Tajuk: ${ukuran}%0A• Estimasi Serapan CO₂: ${karbon}`;
       window.open(`https://wa.me/?text=${text}`, '_blank');
     }
 
