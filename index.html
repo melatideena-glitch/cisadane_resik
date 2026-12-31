@@ -28,27 +28,27 @@
 
   <!-- Header -->
   <header class="bg-emerald-700 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
         <div class="bg-white p-1 rounded-lg shadow-sm overflow-hidden shrink-0">
-          <img src="logo.JPG" alt="Logo Cisadane Resik" class="w-9 h-9 object-contain" />
+          <img src="logo.JPG" alt="Logo Cisadane Resik" class="w-8 h-8 sm:w-9 sm:h-9 object-contain" />
         </div>
-        <div>
-          <h1 class="font-bold text-lg leading-tight">Cisadane Resik</h1>
-          <p class="text-xs text-emerald-100">Hub Bibit & Monitoring Tanam Pohon</p>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg leading-tight whitespace-nowrap truncate">Cisadane Resik</h1>
+          <p class="hidden sm:block text-xs text-emerald-100 truncate">Hub Bibit & Monitoring Tanam Pohon</p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="connStatus" class="hidden sm:flex text-xs bg-emerald-800/80 px-2.5 py-1 rounded-full items-center gap-1.5">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <span id="connStatus" class="hidden md:flex text-xs bg-emerald-800/80 px-2.5 py-1 rounded-full items-center gap-1.5">
           <span class="w-2 h-2 rounded-full bg-amber-300 animate-pulse" id="connDot"></span>
           <span id="connText">Menghubungkan...</span>
         </span>
-        <div id="authArea" class="flex items-center gap-2">
-          <button onclick="openModal('modalLogin')" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+        <div id="authArea" class="flex items-center gap-1.5">
+          <button onclick="openModal('modalLogin')" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition whitespace-nowrap">
             <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Login
           </button>
         </div>
-        <button onclick="loadAllData()" title="Muat Ulang Data" class="p-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg transition">
+        <button onclick="loadAllData()" title="Muat Ulang Data" class="p-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg transition shrink-0">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
       </div>
@@ -56,22 +56,22 @@
   </header>
 
   <!-- Navigation Tabs -->
-  <nav class="bg-white border-b border-slate-200 sticky top-[64px] z-20">
-    <div class="max-w-6xl mx-auto px-4 flex gap-6 overflow-x-auto">
-      <button onclick="switchTab('ringkasan')" id="tab-ringkasan" class="tab-active py-3 text-sm whitespace-nowrap flex items-center gap-2">
-        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Ringkasan & Peta
+  <nav class="bg-white border-b border-slate-200 sticky top-[52px] sm:top-[60px] z-20">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 flex gap-5 sm:gap-6 overflow-x-auto">
+      <button onclick="switchTab('ringkasan')" id="tab-ringkasan" class="tab-active py-2.5 sm:py-3 text-xs sm:text-sm whitespace-nowrap flex items-center gap-1.5 sm:gap-2">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i> Ringkasan & Peta
       </button>
-      <button onclick="switchTab('bibit')" id="tab-bibit" class="py-3 text-sm text-slate-500 hover:text-emerald-700 whitespace-nowrap flex items-center gap-2">
-        <i data-lucide="package" class="w-4 h-4"></i> Hub Bibit
+      <button onclick="switchTab('bibit')" id="tab-bibit" class="py-2.5 sm:py-3 text-xs sm:text-sm text-slate-500 hover:text-emerald-700 whitespace-nowrap flex items-center gap-1.5 sm:gap-2">
+        <i data-lucide="package" class="w-4 h-4 shrink-0"></i> Hub Bibit
       </button>
-      <button onclick="switchTab('tanam')" id="tab-tanam" class="py-3 text-sm text-slate-500 hover:text-emerald-700 whitespace-nowrap flex items-center gap-2">
-        <i data-lucide="trees" class="w-4 h-4"></i> Laporan Tanam & Pelihara
+      <button onclick="switchTab('tanam')" id="tab-tanam" class="py-2.5 sm:py-3 text-xs sm:text-sm text-slate-500 hover:text-emerald-700 whitespace-nowrap flex items-center gap-1.5 sm:gap-2">
+        <i data-lucide="trees" class="w-4 h-4 shrink-0"></i> Laporan Tanam & Pelihara
       </button>
     </div>
   </nav>
 
   <!-- Main Content -->
-  <main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
+  <main class="max-w-6xl mx-auto px-3 sm:px-4 py-5 sm:py-6 flex-1 w-full">
 
     <!-- Banner Instruksi Pasang / Install Otomatis -->
     <div id="installGuideBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
@@ -683,7 +683,7 @@
 
       if (!currentUser) {
         authArea.innerHTML = `
-          <button onclick="openModal('modalLogin')" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+          <button onclick="openModal('modalLogin')" class="bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm flex items-center gap-1.5 transition whitespace-nowrap">
             <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Login
           </button>`;
         btnAddBibit.classList.add('hidden'); btnAddBibit.classList.remove('flex');
@@ -696,10 +696,10 @@
           ? '<span class="bg-amber-400 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Admin</span>'
           : '<span class="bg-emerald-200 text-emerald-900 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">Relawan</span>';
         authArea.innerHTML = `
-          <div class="flex items-center gap-2 bg-emerald-800/70 px-2.5 py-1 rounded-lg">
+          <div class="flex items-center gap-1.5 sm:gap-2 bg-emerald-800/70 px-2 py-1 rounded-lg">
             ${roleBadge}
-            <button onclick="logout()" class="text-xs text-emerald-100 hover:text-white font-medium flex items-center gap-1">
-              <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
+            <button onclick="logout()" title="Keluar" class="text-xs text-emerald-100 hover:text-white font-medium flex items-center gap-1 whitespace-nowrap">
+              <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Keluar</span>
             </button>
           </div>`;
 
